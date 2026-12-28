@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>○×ドリル</title>
-<meta name="claude:search" content="運転免許の学科の○×問題をシャッフルして出す問題ドリル。よく間違える問題・全問ランダム・ミスした問題の3つから選び、○か×を押すとすぐに正解と解説が出る。ミスした問題は3回正解で卒業。問題用紙と解答用紙を印刷・PDF保存できる。記録は合言葉が同じ端末どうしで自動でそろう。">
+<meta name="claude:search" content="運転免許の学科の○×問題をシャッフルして出す問題ドリル。よく間違える問題・全問ランダム・ミスした問題の3つから選び、○か×を押すとすぐに正解と解説が出る。ミスした問題は3回正解で卒業。問題用紙と解答用紙を印刷・PDF保存できる。記録はパスワードが同じ端末どうしで自動でそろう。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -116,12 +116,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 <body>
 <div class="wrap">
 
-<!-- 合言葉 -->
+<!-- パスワード -->
 <section id="lock">
   <h1><span class="m">○</span><span class="b">×</span>ドリル</h1>
   <form class="card" id="passForm">
-    <p class="lbl" style="margin-top:0">合言葉を入れてください</p>
-    <input type="password" id="passIn" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="合言葉">
+    <p class="lbl" style="margin-top:0">パスワードを入れてください</p>
+    <input type="password" id="passIn" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="パスワード">
     <button class="main" id="passGo" type="submit">ひらく</button>
     <p class="note" id="passMsg" aria-live="polite"></p>
     <p class="note">一度ひらくと、この端末では次から入力しなくてよくなります。</p>
@@ -262,7 +262,7 @@ el("passForm").addEventListener("submit", async e => {
   el("passGo").disabled = true; el("passMsg").className = "note"; el("passMsg").textContent = "あけています…";
   const ok = await tryOpen(pass, true);
   el("passGo").disabled = false;
-  if (!ok) { el("passMsg").className = "note err"; el("passMsg").textContent = "合言葉がちがいます。"; el("passIn").select(); }
+  if (!ok) { el("passMsg").className = "note err"; el("passMsg").textContent = "パスワードがちがいます。"; el("passIn").select(); }
 });
 let saved = null;
 try { saved = localStorage.getItem(PASS_KEY); } catch (e) {}
