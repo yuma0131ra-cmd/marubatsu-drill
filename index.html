@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>○×ドリル</title>
-<meta name="claude:search" content="運転免許の学科の○×問題をシャッフルして出す問題ドリル。よく間違える問題・全問ランダム・ミスした問題の3つから選び、○か×を押すとすぐに正解と解説が出る。ミスした問題は3回正解で卒業。問題用紙と解答用紙を印刷・PDF保存できる。">
+<meta name="claude:search" content="運転免許の学科の○×問題をシャッフルして出す問題ドリル。よく間違える問題・全問ランダム・ミスした問題の3つから選び、○か×を押すとすぐに正解と解説が出る。ミスした問題は3回正解で卒業。問題用紙と解答用紙を印刷・PDF保存できる。記録は合言葉が同じ端末どうしで自動でそろう。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -135,6 +135,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 
   <div class="homegrid">
   <div>
+  <p class="note" id="syncNote" style="margin:0 0 10px"></p>
   <div class="card stats">
     <div><b id="sAll">0</b><span>全問</span></div>
     <div><b id="sOften">0</b><span>よく間違える</span></div>
@@ -158,7 +159,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
   <div>
   <div class="card">
     <h2>紙でとく</h2>
-    <p class="note" style="margin-top:0">「問題をとく」で選んだ内容で、シャッフルした問題用紙を作ります。印刷の画面で「PDFに保存」も選べます。</p>
+    <p class="note" style="margin-top:0">「問題をとく」で選んだ内容で、シャッフルした問題用紙を作ります。印刷の画面の「送信先」でプリンターを選んでください（「PDFに保存」も選べます）。</p>
     <div class="btns">
       <button class="sec" id="printQ">問題だけ印刷</button>
       <button class="sec" id="printQA">問題＋解答を印刷</button>
@@ -250,7 +251,7 @@ async function tryOpen(pass, remember) {
   started = true;
   if (remember) try { localStorage.setItem(PASS_KEY, pass); } catch (e) {}
   el("lock").classList.add("hide"); el("home").classList.remove("hide");
-  startApp(qs);
+  startApp(qs, pass);
   return true;
 }
 el("passForm").addEventListener("submit", async e => {
@@ -276,7 +277,7 @@ if (saved && typeof ENC !== "undefined" && crypto.subtle) {
 else el("passIn").focus();
 }
 
-function startApp(QUESTIONS) {
+function startApp(QUESTIONS, PASS) {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const KEY = "marubatsu-drill.v1";
@@ -292,7 +293,8 @@ const MODE_NAME = Object.fromEntries(MODES);
 // rec[id] = { box: ミス枠に入っているか, ok: ミス枠で正解した回数, miss: 間違えた合計, grad: 卒業した回数 }
 let rec = {}, prefs = {mode: "weak", nos: NOS, counts: {weak: 10, all: 30, miss: 10}};
 try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); rec = s.rec || {}; prefs = {...prefs, ...(s.prefs || {})}; } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({rec, prefs})); } catch (e) {} };
+const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify({rec, prefs})); } catch (e) {} };
+const save = () => { saveLocal(); Sync.changed(); };
 const r = id => ({box: false, ok: 0, miss: 0, grad: 0, ...(rec[id] || {})});
 const inBox = id => r(id).box;
 if (!COUNTS[prefs.mode]) prefs.mode = "weak";
@@ -300,6 +302,114 @@ const cnt = () => COUNTS[prefs.mode].includes(prefs.counts?.[prefs.mode]) ? pref
 const inMode = x => prefs.mode === "all" || (prefs.mode === "weak" ? x.weak : inBox(x.id));
 const boxCount = () => Q.filter(x => inBox(x.id)).length;
 const gradCount = () => Q.filter(x => r(x.id).grad > 0 && !inBox(x.id)).length;
+
+// 記録をほかの端末とそろえる（Firebase。中身は合言葉で暗号化してから送る）
+const Sync = (() => {
+  const URL_BASE = "https://marubatsu-drill-sync-default-rtdb.asia-southeast1.firebasedatabase.app/sync/";
+  const SALT = "marubatsu-sync-v1";
+  const META = "marubatsu-drill.sync";
+  const te = new TextEncoder(), td = new TextDecoder();
+  const toB64 = u => btoa(String.fromCharCode(...u));
+  const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let meta = {gen: 0, dirty: false};
+  try { meta = {...meta, ...JSON.parse(localStorage.getItem(META) || "{}")}; } catch (e) {}
+  const saveMeta = () => { try { localStorage.setItem(META, JSON.stringify(meta)); } catch (e) {} };
+  let id = null, key = null, etag = null, remote = null, busy = false, again = false, timer = null, ver = 0, pending = null;
+  const note = t => { const n = $("syncNote"); if (n) n.textContent = t; };
+  // 並び順に左右されない比較用の文字列
+  const canon = v => Array.isArray(v) ? "[" + v.map(canon).join(",") + "]"
+    : v && typeof v === "object" ? "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}" : JSON.stringify(v);
+  // gen（記録を消した回数）が大きいほうを採り、それより前の記録は捨てる。同じ gen なら問題ごとに新しいほうを採る
+  function merge(a, b) {
+    const gen = Math.max(a.gen || 0, b.gen || 0), out = {};
+    for (const s of [a, b]) for (const [k, v] of Object.entries(s.rec || {})) {
+      if (!v || (v.g || 0) < gen) continue;
+      if (!out[k] || (v.last || 0) > (out[k].last || 0)) out[k] = v;
+    }
+    return {gen, rec: out};
+  }
+  async function derive() {
+    const base = await crypto.subtle.importKey("raw", te.encode(PASS), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({name: "PBKDF2", hash: "SHA-256", salt: te.encode(SALT), iterations: 250000}, base, 256);
+    const hk = await crypto.subtle.importKey("raw", bits, "HKDF", false, ["deriveBits", "deriveKey"]);
+    const idBits = new Uint8Array(await crypto.subtle.deriveBits({name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: te.encode("id")}, hk, 256));
+    id = [...idBits].map(b => b.toString(16).padStart(2, "0")).join("");
+    key = await crypto.subtle.deriveKey({name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: te.encode("key")}, hk, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+  }
+  async function seal(state) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv}, key, te.encode(JSON.stringify(state))));
+    return JSON.stringify(JSON.stringify({v: 1, iv: toB64(iv), data: toB64(data)}));  // Firebase には文字列として入れる
+  }
+  async function open(str) {
+    const o = JSON.parse(str);
+    return JSON.parse(td.decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: fromB64(o.iv)}, key, fromB64(o.data))));
+  }
+  // 通信エラーと5xxだけ 1秒・3秒・9秒でやり直す（401/403 などはやり直さない）
+  async function req(method, headers, body) {
+    for (let i = 0; ; i++) {
+      try {
+        const res = await fetch(URL_BASE + id + ".json", {method, headers, body, cache: "no-store"});
+        if (res.status < 500) return res;
+        throw new Error("server");
+      } catch (e) { if (i >= 3) throw e; await sleep([1000, 3000, 9000][i]); }
+    }
+  }
+  async function pull() {
+    const res = await req("GET", {"X-Firebase-ETag": "true"});
+    if (!res.ok) throw new Error("get " + res.status);
+    etag = res.headers.get("ETag");
+    const val = await res.json();
+    remote = typeof val === "string" ? await open(val) : {gen: 0, rec: {}};
+  }
+  async function run() {
+    if (!key) return;
+    if (busy) { again = true; return; }
+    busy = true; note("記録をそろえています…");
+    try {
+      for (let t = 0; t < 3; t++) {
+        await pull();
+        const mine = ver, m = merge({gen: meta.gen, rec}, remote);
+        rec = m.rec; meta.gen = m.gen; saveLocal(); saveMeta();
+        if (!$("home").classList.contains("hide")) drawHome();
+        if (canon(m) === canon(remote)) { if (ver === mine) { meta.dirty = false; saveMeta(); } break; }
+        const res = await req("PUT", etag ? {"if-match": etag} : {}, await seal(m));
+        if (res.status === 412) continue;
+        if (!res.ok) throw new Error("put " + res.status);
+        etag = res.headers.get("ETag"); remote = m;
+        if (ver === mine) { meta.dirty = false; saveMeta(); }
+        break;
+      }
+      note(meta.dirty ? "記録はこの端末に保存しています（あとでそろえます）" : "記録はほかの端末とそろっています");
+    } catch (e) {
+      note("いまは通信できません。記録はこの端末に保存しています");
+    } finally {
+      busy = false;
+      if (again) { again = false; setTimeout(run, 500); }
+    }
+    prepare();
+  }
+  // 閉じる直前に送れるよう、送る中身を前もって作っておく
+  async function prepare() {
+    pending = null;
+    if (!key || !remote || !meta.dirty) return;
+    const v = ver, body = await seal(merge({gen: meta.gen, rec}, remote));
+    if (v === ver) pending = body;
+  }
+  function flush() {
+    if (!meta.dirty || !pending || !id) return;
+    try { fetch(URL_BASE + id + ".json", {method: "PUT", headers: etag ? {"if-match": etag} : {}, body: pending, keepalive: true}).catch(() => {}); } catch (e) {}
+  }
+  addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); else run(); });
+  derive().then(run).catch(() => note("この端末だけに記録を保存しています"));
+  return {
+    gen: () => meta.gen,
+    changed() { ver++; meta.dirty = true; saveMeta(); pending = null; clearTimeout(timer); timer = setTimeout(run, 2000); prepare(); },
+    reset() { meta.gen++; ver++; meta.dirty = true; saveMeta(); pending = null; clearTimeout(timer); run(); },
+  };
+})();
 
 const show = name => { for (const s of ["home","quiz","result"]) $(s).classList.toggle("hide", s !== name); scrollTo(0, 0); };
 
@@ -374,7 +484,7 @@ function answer(mark) {
       else msg = `卒業まであと${GRAD - v.ok}回正解。`;
     }
   }
-  v.last = Date.now(); rec[x.id] = v; save();
+  v.last = Date.now(); v.g = Sync.gen(); rec[x.id] = v; save();
   for (const b of [$("aM"), $("aB")]) b.disabled = true;
   (mark === "○" ? $("aM") : $("aB")).classList.add("pick");
   const fb = $("fb");
@@ -477,7 +587,7 @@ $("copy").addEventListener("click", async () => {
 let resetArm = 0;
 $("reset").addEventListener("click", () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $("reset").textContent = "もう一度押すと消えます"; setTimeout(() => $("reset").textContent = "記録を消す", 4000); return; }
-  rec = {}; save(); resetArm = 0; $("reset").textContent = "記録を消す"; drawHome();
+  rec = {}; Sync.reset(); saveLocal(); resetArm = 0; $("reset").textContent = "記録を消す"; drawHome();
 });
 
 drawHome();
