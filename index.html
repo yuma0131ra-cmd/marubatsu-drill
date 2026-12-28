@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>○×ドリル</title>
+<meta name="claude:search" content="運転免許の学科の○×問題をシャッフルして出す問題ドリル。よく間違える問題・全問ランダム・ミスした問題の3つから選び、○か×を押すとすぐに正解と解説が出る。ミスした問題は3回正解で卒業。問題用紙と解答用紙を印刷・PDF保存できる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#fffaf0,#1b1a17);--card:light-dark(#ffffff,#26241f);--ink:light-dark(#1e1c18,#f3efe6);
+  --sub:light-dark(#6b655b,#b3ac9f);--line:light-dark(#e6dfd0,#3a372f);
+  --maru:#e0412f;--batsu:#2368c4;--ok:#1f8a4c;--soft:light-dark(#fff1d6,#3a3222)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:0 18px;font-weight:700}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--batsu);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:20px max(16px,env(safe-area-inset-left)) 48px}
+.fig{display:block;max-width:100%;max-height:260px;margin:4px auto 14px;border-radius:10px;background:#fff}
+.keys{display:none;font-size:14px;color:var(--sub);margin:12px 0 0;text-align:center}
+.keys kbd{display:inline-block;min-width:26px;padding:1px 7px;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;font:inherit;font-weight:700;color:var(--ink)}
+@media(min-width:900px){
+  .wrap{max-width:1180px;padding:32px 40px 56px}
+  .homegrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+  .qgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+  .qgrid .side{position:sticky;top:20px}
+  .q{font-size:28px}
+  .fig{max-height:340px}
+  .ans{grid-template-columns:1fr 1fr}
+  .ans button{min-height:150px;font-size:96px}
+  .keys{display:block}
+  #next{margin-top:14px}
+}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0;font-weight:900;letter-spacing:.02em}
+h1 .m{color:var(--maru)}h1 .b{color:var(--batsu)}
+h2{font-size:20px;margin:0 0 10px}
+.sample{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+.stats b{display:block;font-size:clamp(24px,6vw,32px);line-height:1.1}
+.stats span{font-size:13px;color:var(--sub)}
+@media(max-width:480px){.stats{grid-template-columns:1fr 1fr;row-gap:14px}}
+.stats .w b{color:var(--maru)}.stats .g b{color:var(--ok)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;user-select:none;font-weight:700}
+.chip input{width:18px;height:18px;accent-color:var(--batsu);margin:0}
+.chip:has(input:checked){border-color:var(--batsu);background:light-dark(#e8f0fb,#1d2a3d)}
+.chip small{color:var(--sub);font-weight:500}
+.lbl{font-size:14px;color:var(--sub);margin:14px 0 6px}
+.lbl:first-of-type{margin-top:0}
+.main{width:100%;background:var(--ink);color:var(--bg);font-size:20px;min-height:58px;margin-top:18px}
+.sec{background:var(--soft);color:var(--ink)}
+.ghost{background:transparent;border:2px solid var(--line)}
+.hide{display:none!important}
+/* 出題画面 */
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--sub);font-size:15px}
+.bar{height:8px;background:var(--line);border-radius:9px;margin:8px 0 18px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink);transition:width .3s}
+.tag{display:inline-block;font-size:14px;color:var(--sub);border:1px solid var(--line);border-radius:8px;padding:2px 10px;margin-bottom:10px}
+.q{font-size:clamp(21px,4.6vw,27px);line-height:1.6;font-weight:700;min-height:5em;margin:0 0 18px;white-space:pre-wrap}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ans button{min-height:clamp(110px,24vw,150px);font-size:clamp(64px,14vw,92px);line-height:1;font-weight:900;background:var(--card);border:3px solid var(--line)}
+.ans .m{color:var(--maru)}.ans .b{color:var(--batsu)}
+.ans button:hover:not(:disabled){border-color:currentColor}
+.ans button:disabled{cursor:default;opacity:.35}
+.ans button.pick{opacity:1;border-color:currentColor;background:light-dark(#fff7f5,#2d2522)}
+.ans .b.pick{background:light-dark(#f3f7fd,#1f2733)}
+.fb{margin-top:16px;border-radius:16px;padding:16px 18px}
+.fb.ok{background:light-dark(#e6f5ec,#17301f)}.fb.ng{background:light-dark(#fdeceb,#3a1e1b)}
+.fb h3{margin:0 0 6px;font-size:24px}.fb.ok h3{color:var(--ok)}.fb.ng h3{color:var(--maru)}
+.fb p{margin:6px 0 0;white-space:pre-wrap}.fb .grad{font-size:14px;color:var(--sub)}
+/* 結果画面 */
+.score{text-align:center}
+.score b{font-size:clamp(56px,14vw,84px);line-height:1;font-weight:900}
+.score span{font-size:22px;color:var(--sub)}
+.list{list-style:none;padding:0;margin:0}
+.list li{border-top:1px solid var(--line);padding:12px 0}
+.list li:first-child{border-top:0}
+.list .a{font-weight:900}.list .a.m{color:var(--maru)}.list .a.b{color:var(--batsu)}
+.list p{margin:4px 0 0;font-size:15px;color:var(--sub)}
+textarea{width:100%;min-height:150px;font:16px/1.5 inherit;font-family:inherit;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical}
+input[type=text],input[type=password]{width:100%;min-height:48px;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)}
+#lock{max-width:440px;margin:12vh auto 0}
+#lock h1{margin-bottom:18px}
+#passMsg.err{color:var(--maru)}
+.credit{font-size:12px;color:var(--sub);text-align:center;margin:24px 0 0}
+.credit a{color:inherit}
+.note{font-size:14px;color:var(--sub);margin:8px 0 0}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;border-radius:14px;background:#06c755;color:#fff;font-weight:700;text-decoration:none}
+/* 印刷用 */
+#print{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff;color:#000;font-size:12pt}
+  .wrap{display:none}
+  #print{display:block}
+  .pp h2{font-size:16pt;margin:0 0 4mm}
+  .ph{display:flex;justify-content:space-between;gap:6mm;border-bottom:1.5pt solid #000;padding-bottom:2mm;margin-bottom:4mm;font-size:11pt}
+  .pq{display:grid;grid-template-columns:8mm 1fr 18mm;gap:3mm;align-items:center;padding:2.2mm 0;border-bottom:.5pt solid #bbb;break-inside:avoid}
+  .pq small{display:block;color:#555;font-size:8.5pt}
+  .pq img{display:block;max-height:30mm;max-width:60mm;margin:0 0 1.5mm}
+  .box{height:12mm;border:1pt solid #000;border-radius:2mm}
+  .pa{break-before:page}
+  .pr{display:grid;grid-template-columns:8mm 12mm 1fr;gap:3mm;padding:1.8mm 0;border-bottom:.5pt solid #bbb;break-inside:avoid;font-size:10.5pt}
+  .pr b{font-size:14pt}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 合言葉 -->
+<section id="lock">
+  <h1><span class="m">○</span><span class="b">×</span>ドリル</h1>
+  <form class="card" id="passForm">
+    <p class="lbl" style="margin-top:0">合言葉を入れてください</p>
+    <input type="password" id="passIn" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-label="合言葉">
+    <button class="main" id="passGo" type="submit">ひらく</button>
+    <p class="note" id="passMsg" aria-live="polite"></p>
+    <p class="note">一度ひらくと、この端末では次から入力しなくてよくなります。</p>
+  </form>
+</section>
+
+<!-- ホーム -->
+<section id="home" class="hide">
+  <header><h1><span class="m">○</span><span class="b">×</span>ドリル</h1></header>
+  <p class="sample hide" id="sampleNote">いまは見本の問題が入っています。</p>
+
+  <div class="homegrid">
+  <div>
+  <div class="card stats">
+    <div><b id="sAll">0</b><span>全問</span></div>
+    <div><b id="sOften">0</b><span>よく間違える</span></div>
+    <div class="w"><b id="sWeak">0</b><span>ミスした問題</span></div>
+    <div class="g"><b id="sGrad">0</b><span>卒業</span></div>
+  </div>
+
+  <div class="card">
+    <h2>問題をとく</h2>
+    <p class="lbl">どの問題？</p>
+    <div class="row" id="modes"></div>
+    <p class="note" id="modeNote"></p>
+    <p class="lbl">範囲</p>
+    <div class="row" id="ranges"></div>
+    <p class="lbl">問題の数</p>
+    <div class="row" id="counts"></div>
+    <button class="main" id="start">スタート</button>
+    <p class="note" id="poolNote"></p>
+  </div>
+  </div>
+  <div>
+  <div class="card">
+    <h2>紙でとく</h2>
+    <p class="note" style="margin-top:0">「問題をとく」で選んだ内容で、シャッフルした問題用紙を作ります。印刷の画面で「PDFに保存」も選べます。</p>
+    <div class="btns">
+      <button class="sec" id="printQ">問題だけ印刷</button>
+      <button class="sec" id="printQA">問題＋解答を印刷</button>
+    </div>
+    <p class="lbl" style="margin-top:18px">あとから解答を出す（用紙の右上にあるセット番号）</p>
+    <div class="row" style="flex-wrap:nowrap">
+      <input type="text" id="codeIn" placeholder="例：W4821-135-20" autocomplete="off">
+      <button class="ghost" id="codeGo" style="flex:none">解答を印刷</button>
+    </div>
+    <p class="note" id="codeMsg"></p>
+  </div>
+
+  <div class="row" style="justify-content:flex-end">
+    <button class="ghost" id="reset">記録を消す</button>
+  </div>
+  </div>
+  </div>
+  <p class="credit">標識の図の一部は Wikimedia Commons の画像（パブリックドメイン）をもとにしています。No.4 問57 の図は「<a href="https://commons.wikimedia.org/wiki/File:Japan_road_sign_314_and_508-2.svg" target="_blank" rel="noopener">Japan road sign 314 and 508-2.svg</a>」（イココ、<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank" rel="noopener">CC BY-SA 4.0</a>）を改変したもので、同じ CC BY-SA 4.0 で使えます。</p>
+</section>
+
+<!-- 出題 -->
+<section id="quiz" class="hide">
+  <div class="top"><span id="qPos"></span><button class="ghost" id="quit" style="min-height:40px">やめる</button></div>
+  <div class="bar"><i id="qBar"></i></div>
+  <div class="qgrid">
+    <div class="card">
+      <span class="tag" id="qTag"></span>
+      <img class="fig hide" id="qFig" alt="問題の図">
+      <p class="q" id="qText"></p>
+    </div>
+    <div class="side">
+      <div class="ans">
+        <button class="m" id="aM" aria-label="まる">○</button>
+        <button class="b" id="aB" aria-label="ばつ">×</button>
+      </div>
+      <div class="fb hide" id="fb"></div>
+      <button class="main hide" id="next">次へ</button>
+      <p class="keys">キーボードでも答えられます：<kbd>O</kbd> まる　<kbd>X</kbd> ばつ　<kbd>Enter</kbd> 次へ</p>
+    </div>
+  </div>
+</section>
+
+<!-- 結果 -->
+<section id="result" class="hide">
+  <header><h1>結果</h1></header>
+  <div class="card score"><b id="rScore"></b><span id="rOf"></span><p class="note" id="rPct"></p></div>
+  <div class="card" id="rMissCard">
+    <h2>間違えた問題</h2>
+    <ul class="list" id="rMiss"></ul>
+  </div>
+  <div class="btns">
+    <button class="sec" id="retryMiss">間違えた問題をもう一度</button>
+    <button class="sec" id="again">同じ設定でもう一度</button>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>先生に送る</h2>
+    <textarea id="rText" readonly></textarea>
+    <div class="btns">
+      <button class="ghost" id="copy">コピー</button>
+      <a class="btn" id="line" href="#" target="_blank" rel="noopener">LINEで送る</a>
+    </div>
+    <p class="note" id="copyMsg"></p>
+  </div>
+  <button class="main" id="home2">はじめの画面へ</button>
+</section>
+
+</div>
+
+<div id="print"></div>
+
+<script src="data.js"></script>
+<script>
+// 合言葉で問題データの鍵をあけてから、アプリを動かす
+{
+const PASS_KEY = "marubatsu-drill.pass";
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function unlock(pass) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", hash: "SHA-256", salt: b64(ENC.salt), iterations: ENC.iter}, base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(ENC.iv)}, key, b64(ENC.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+const el = id => document.getElementById(id);
+let started = false;
+async function tryOpen(pass, remember) {
+  let qs;
+  try { qs = await unlock(pass); } catch (e) { return false; }
+  if (started) return true;
+  started = true;
+  if (remember) try { localStorage.setItem(PASS_KEY, pass); } catch (e) {}
+  el("lock").classList.add("hide"); el("home").classList.remove("hide");
+  startApp(qs);
+  return true;
+}
+el("passForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const pass = el("passIn").value.trim();
+  if (!pass) return;
+  if (typeof ENC === "undefined" || !crypto.subtle) { el("passMsg").textContent = "このブラウザでは開けません。SafariかChromeで開いてください。"; return; }
+  el("passGo").disabled = true; el("passMsg").className = "note"; el("passMsg").textContent = "あけています…";
+  const ok = await tryOpen(pass, true);
+  el("passGo").disabled = false;
+  if (!ok) { el("passMsg").className = "note err"; el("passMsg").textContent = "合言葉がちがいます。"; el("passIn").select(); }
+});
+let saved = null;
+try { saved = localStorage.getItem(PASS_KEY); } catch (e) {}
+if (saved && typeof ENC !== "undefined" && crypto.subtle) {
+  el("passGo").disabled = true; el("passMsg").textContent = "あけています…";
+  tryOpen(saved, false).then(ok => {
+    if (ok) return;
+    try { localStorage.removeItem(PASS_KEY); } catch (e) {}
+    el("passGo").disabled = false; el("passMsg").textContent = ""; el("passIn").focus();
+  });
+}
+else el("passIn").focus();
+}
+
+function startApp(QUESTIONS) {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const KEY = "marubatsu-drill.v1";
+const GRAD = 3; // ミスした問題で何回正解したら卒業か
+const NOS = [1,2,3,4,5];
+const Q = (typeof QUESTIONS !== "undefined" ? QUESTIONS : []).map(x => ({...x, a: ["○","〇","O","o"].includes(String(x.a).trim()) ? "○" : "×", id: x.no + "-" + x.num}));
+const label = x => "No." + x.no + "　問" + x.num;
+const MODES = [["weak", "よく間違える問題"], ["all", "全問ランダム"], ["miss", "ミスした問題"]];
+const COUNTS = {weak: [10, 20, 0], all: [10, 30, 50, 100], miss: [10, 20, 0]};
+const MODE_NAME = Object.fromEntries(MODES);
+
+// 記録（この端末に保存）
+// rec[id] = { box: ミス枠に入っているか, ok: ミス枠で正解した回数, miss: 間違えた合計, grad: 卒業した回数 }
+let rec = {}, prefs = {mode: "weak", nos: NOS, counts: {weak: 10, all: 30, miss: 10}};
+try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); rec = s.rec || {}; prefs = {...prefs, ...(s.prefs || {})}; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({rec, prefs})); } catch (e) {} };
+const r = id => ({box: false, ok: 0, miss: 0, grad: 0, ...(rec[id] || {})});
+const inBox = id => r(id).box;
+if (!COUNTS[prefs.mode]) prefs.mode = "weak";
+const cnt = () => COUNTS[prefs.mode].includes(prefs.counts?.[prefs.mode]) ? prefs.counts[prefs.mode] : COUNTS[prefs.mode][0];
+const inMode = x => prefs.mode === "all" || (prefs.mode === "weak" ? x.weak : inBox(x.id));
+const boxCount = () => Q.filter(x => inBox(x.id)).length;
+const gradCount = () => Q.filter(x => r(x.id).grad > 0 && !inBox(x.id)).length;
+
+const show = name => { for (const s of ["home","quiz","result"]) $(s).classList.toggle("hide", s !== name); scrollTo(0, 0); };
+
+// ホーム
+function drawHome() {
+  $("sampleNote").classList.toggle("hide", !(typeof SAMPLE !== "undefined" && SAMPLE));
+  $("sAll").textContent = Q.length;
+  $("sOften").textContent = Q.filter(x => x.weak).length;
+  $("sWeak").textContent = boxCount();
+  $("sGrad").textContent = gradCount();
+  $("modes").innerHTML = MODES.map(([v, t]) => `<label class="chip"><input type="radio" name="mode" value="${v}" ${prefs.mode === v ? "checked" : ""}>${t}<small>${v === "miss" ? boxCount() : v === "weak" ? Q.filter(x => x.weak).length : Q.length}問</small></label>`).join("");
+  $("ranges").innerHTML = NOS.map(n => {
+    const c = Q.filter(x => x.no === n && inMode(x)).length;
+    return `<label class="chip"><input type="checkbox" value="${n}" ${prefs.nos.includes(n) ? "checked" : ""}>No.${n}<small>${c}問</small></label>`;
+  }).join("");
+  $("counts").innerHTML = COUNTS[prefs.mode].map(c => `<label class="chip"><input type="radio" name="cnt" value="${c}" ${cnt() === c ? "checked" : ""}>${c ? c + "問" : "全部"}</label>`).join("");
+  $("modeNote").textContent = {
+    weak: "よく間違える問題を、毎回シャッフルして出します。間違えた問題は「ミスした問題」に入ります。",
+    all: "No.1〜5の全部の問題から、ランダムに出します。時間がない日は少なめで。間違えた問題は「ミスした問題」に入ります。",
+    miss: `間違えた問題だけを出します。ここで${GRAD}回正解すると卒業です。`}[prefs.mode];
+  poolNote();
+}
+function readPrefs() {
+  prefs.mode = $("modes").querySelector("input:checked")?.value || "all";
+  prefs.nos = [...$("ranges").querySelectorAll("input:checked")].map(i => +i.value);
+  const c = $("counts").querySelector("input:checked");
+  prefs.counts = {...prefs.counts, [prefs.mode]: c ? +c.value : cnt()};
+  save();
+}
+const pool = () => Q.filter(x => prefs.nos.includes(x.no) && inMode(x));
+function poolNote() {
+  const p = pool().length, n = cnt() ? Math.min(cnt(), p) : p;
+  $("poolNote").textContent = !prefs.nos.length ? "範囲を1つ以上えらんでください。"
+    : !p ? (prefs.mode === "miss" ? "この範囲にミスした問題はありません。" : "この範囲に問題がありません。")
+    : `${p}問のうち、${n}問をシャッフルして出します。`;
+}
+const shuffle = list => { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = () => { const s = shuffle(pool()); return cnt() ? s.slice(0, cnt()) : s; };
+
+// 出題
+let run = null;
+function startRun(list, mode) {
+  if (!list.length) return;
+  run = {list, mode, i: 0, miss: [], ok: 0, newGrad: 0, answered: false};
+  show("quiz"); drawQ();
+}
+function drawQ() {
+  const x = run.list[run.i];
+  $("qPos").textContent = `${MODE_NAME[run.mode]}　${run.i + 1} / ${run.list.length}`;
+  $("qBar").style.width = (run.i / run.list.length * 100) + "%";
+  $("qTag").textContent = label(x);
+  $("qText").textContent = x.q;
+  $("qFig").classList.toggle("hide", !x.img);
+  if (x.img) $("qFig").src = x.img; else $("qFig").removeAttribute("src");
+  for (const b of [$("aM"), $("aB")]) { b.disabled = false; b.classList.remove("pick"); }
+  $("fb").classList.add("hide"); $("next").classList.add("hide");
+  run.answered = false;
+}
+function answer(mark) {
+  if (!run || run.answered) return;
+  run.answered = true;
+  const x = run.list[run.i], ok = mark === x.a, v = r(x.id);
+  let msg = "";
+  if (!ok) {
+    v.miss++; v.ok = 0; v.box = true; run.miss.push(x);
+    msg = "「ミスした問題」に入れました。";
+  } else {
+    run.ok++;
+    if (run.mode === "miss" && v.box) {
+      v.ok++;
+      if (v.ok >= GRAD) { v.box = false; v.ok = 0; v.grad++; run.newGrad++; msg = "この問題は卒業です！"; }
+      else msg = `卒業まであと${GRAD - v.ok}回正解。`;
+    }
+  }
+  v.last = Date.now(); rec[x.id] = v; save();
+  for (const b of [$("aM"), $("aB")]) b.disabled = true;
+  (mark === "○" ? $("aM") : $("aB")).classList.add("pick");
+  const fb = $("fb");
+  fb.className = "fb " + (ok ? "ok" : "ng");
+  fb.innerHTML = `<h3>${ok ? "正解！" : "ざんねん…"}</h3>
+    <p>答えは <b>${x.a}</b></p>
+    ${x.exp ? `<p>${esc(x.exp)}</p>` : ""}
+    ${msg ? `<p class="grad">${msg}</p>` : ""}`;
+  $("qBar").style.width = ((run.i + 1) / run.list.length * 100) + "%";
+  $("next").textContent = run.i + 1 < run.list.length ? "次へ" : "結果を見る";
+  $("next").classList.remove("hide");
+  $("next").focus({preventScroll: true});
+  if (innerWidth < 900) fb.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest"});
+  else $("next").scrollIntoView({block: "nearest"});
+}
+function next() {
+  if (!run || !run.answered) return;
+  if (++run.i < run.list.length) drawQ(); else drawResult();
+}
+
+// 結果
+function today() { const d = new Date(); return `${d.getMonth() + 1}/${d.getDate()}`; }
+function drawResult() {
+  const n = run.list.length, pct = Math.round(run.ok / n * 100);
+  $("rScore").textContent = run.ok; $("rOf").textContent = ` / ${n}問`;
+  $("rPct").textContent = `正答率 ${pct}%` + (run.newGrad ? `　今回の卒業 ${run.newGrad}問` : "");
+  $("rMissCard").classList.toggle("hide", !run.miss.length);
+  $("retryMiss").classList.toggle("hide", !run.miss.length);
+  $("rMiss").innerHTML = run.miss.map(x => `<li>${esc(label(x))}　答え <span class="a ${x.a === "○" ? "m" : "b"}">${x.a}</span>${x.img ? `<img class="fig" style="max-height:140px;margin:8px 0" src="${esc(x.img)}" alt="">` : "<br>"}${esc(x.q)}${x.exp ? `<p>${esc(x.exp)}</p>` : ""}</li>`).join("");
+  const t = [`○×ドリルの結果（${today()}・${MODE_NAME[run.mode]}）`,
+    `正解 ${run.ok} / ${n}問（${pct}%）`,
+    run.miss.length ? `間違えた問題：${run.miss.map(x => "No." + x.no + "-" + x.num).join("、")}` : "全問正解！",
+    `ミスした問題：のこり${boxCount()}問／卒業${gradCount()}問`].join("\n");
+  $("rText").value = t;
+  $("line").href = "https://line.me/R/share?text=" + encodeURIComponent(t);
+  $("copyMsg").textContent = "";
+  show("result");
+}
+
+// 印刷
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// よく間違える問題・全500問はセット番号から同じ並びを作り直せる（W=よく間違える、A=全500問）
+function makeSet(kind, seed, nos, count) {
+  const rand = rng(seed);
+  const list = Q.filter(x => nos.includes(x.no) && (kind === "A" || x.weak)).sort((a, b) => a.no - b.no || a.num - b.num);
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  return count ? list.slice(0, count) : list;
+}
+function printList(list, title, code, withQ, withA) {
+  if (!list.length) return false;
+  const range = [...new Set(list.map(x => x.no))].sort().map(n => "No." + n).join("・");
+  const head = t => `<div class="ph"><span><b>${t}</b>　${range}　${list.length}問</span><span>${code ? "セット " + code : ""}</span></div>`;
+  let h = "";
+  if (withQ) h += `<div class="pp"><h2>${title}</h2><div class="ph"><span>日付　　／　　　名前</span><span>点数　　　／ ${list.length}</span></div>${head("問題")}`
+    + list.map((x, i) => `<div class="pq"><b>${i + 1}</b><div>${x.img ? `<img src="${esc(x.img)}" alt="">` : ""}${esc(x.q)}<small>${esc(label(x))}</small></div><div class="box"></div></div>`).join("") + `</div>`;
+  if (withA) h += `<div class="pp ${withQ ? "pa" : ""}"><h2>${title}　解答</h2>${head("解答")}`
+    + list.map((x, i) => `<div class="pr"><b>${i + 1}</b><b>${x.a}</b><div>${esc(x.exp || "")}<br><small>${esc(label(x))}</small></div></div>`).join("") + `</div>`;
+  $("print").innerHTML = h;
+  setTimeout(() => window.print(), 50);
+  return true;
+}
+function printNew(withA) {
+  readPrefs();
+  if (!pool().length) { poolNote(); return; }
+  if (prefs.mode !== "miss") {
+    const seed = 1000 + Math.floor(Math.random() * 9000), k = prefs.mode === "all" ? "A" : "W";
+    printList(makeSet(k, seed, prefs.nos, cnt()), "○×ドリル　" + MODE_NAME[prefs.mode], `${k}${seed}-${prefs.nos.join("")}-${cnt()}`, true, withA);
+  } else {
+    printList(pick(), "○×ドリル　ミスした問題", "", true, withA);
+  }
+}
+
+// ボタン
+for (const id of ["modes", "ranges", "counts"]) $(id).addEventListener("change", () => { readPrefs(); if (id === "modes") drawHome(); else poolNote(); });
+$("start").addEventListener("click", () => { readPrefs(); const l = pick(); if (!l.length) return poolNote(); startRun(l, prefs.mode); });
+$("aM").addEventListener("click", () => answer("○"));
+$("aB").addEventListener("click", () => answer("×"));
+$("next").addEventListener("click", next);
+document.addEventListener("keydown", e => {
+  if ($("quiz").classList.contains("hide") || !run) return;
+  if (!run.answered && (e.key === "o" || e.key === "1")) answer("○");
+  else if (!run.answered && (e.key === "x" || e.key === "2")) answer("×");
+  else if (run.answered && e.key === "Enter" && document.activeElement !== $("next")) next();
+});
+$("quit").addEventListener("click", () => { drawHome(); show("home"); });
+$("retryMiss").addEventListener("click", () => startRun(shuffle(run.miss), "miss"));
+$("again").addEventListener("click", () => { const l = pick(); if (l.length) startRun(l, prefs.mode); else { drawHome(); show("home"); } });
+$("home2").addEventListener("click", () => { drawHome(); show("home"); });
+$("printQ").addEventListener("click", () => printNew(false));
+$("printQA").addEventListener("click", () => printNew(true));
+$("codeGo").addEventListener("click", () => {
+  const m = $("codeIn").value.trim().toUpperCase().match(/^([AW])(\d{4})-([1-5]+)-(\d+)$/);
+  const ok = m && printList(makeSet(m[1], +m[2], [...m[3]].map(Number), +m[4]), "○×ドリル　" + (m[1] === "A" ? "全問ランダム" : "よく間違える問題"), m[0], false, true);
+  $("codeMsg").textContent = ok ? "" : "セット番号が読めませんでした。用紙の右上の番号（例：W4821-135-20）を入れてください。ミスした問題の用紙は、解答もいっしょに印刷してください。";
+});
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("rText").value); $("copyMsg").textContent = "コピーしました。"; }
+  catch (e) { $("rText").select(); $("copyMsg").textContent = "文章を長押ししてコピーしてください。"; }
+});
+let resetArm = 0;
+$("reset").addEventListener("click", () => {
+  if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $("reset").textContent = "もう一度押すと消えます"; setTimeout(() => $("reset").textContent = "記録を消す", 4000); return; }
+  rec = {}; save(); resetArm = 0; $("reset").textContent = "記録を消す"; drawHome();
+});
+
+drawHome();
+}
+</script>
+</body>
+</html>
